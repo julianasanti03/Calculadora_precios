@@ -42,23 +42,7 @@ function conciliarSKUs() {
   if (!shSrc) throw new Error(`No existe la hoja fuente: "${CFG_SKU.srcSheet}"`);
   if (!shDst) throw new Error(`No existe la hoja destino: "${CFG_SKU.dstSheet}"`);
 
-  // ✅ traer meses desde Limpiar_skus (B1 y D1) y pegarlos en Semáforo (B1 y C1)
-  const mesOld = String(shSrc.getRange(CFG_SKU.SRC_MES_OLD_CELL).getDisplayValue() || '').trim();
-  const mesNew = String(shSrc.getRange(CFG_SKU.SRC_MES_NEW_CELL).getDisplayValue() || '').trim();
-  if (mesOld) shDst.getRange(CFG_SKU.DEST_MES_OLD_CELL).setValue(mesOld);
-  if (mesNew) shDst.getRange(CFG_SKU.DEST_MES_NEW_CELL).setValue(mesNew);
-
-  // 0) Aplicar reglas del Dataset en Limpiar_skus (descuento/multiplicar + prefijo)
-  aplicarReglasDatasetEnLimpiarSkus_(ss, shSrc);
-
-  // --- 1) Leer fuente (A2:D) como DISPLAY para respetar SKUs ya “bonitos” ---
-  const last = shSrc.getLastRow();
-  if (last < 2) {
-    toast_(`"${CFG_SKU.srcSheet}" no tiene filas.`, 'Conciliar SKUs');
-    return;
-  }
-
-  const data = shSrc.getRange(2, 1, last - 1, 4).getDisplayValues();
+  // ✅ traer meses desde Limpiar_skus (B1 y D1) y pegarlos en Semáfo
 
   // --- 2) Construir índice del "nuevo" (C->D) ---
   const newMap = Object.create(null); // skuNew -> precioNew (string)
@@ -86,23 +70,7 @@ function conciliarSKUs() {
     const skuOld = normSku_(r[CFG_SKU.A_OLD_SKU - 1]);
     if (!isValidSku_(skuOld)) continue;
 
-    const oldNum = toNum_(r[CFG_SKU.B_OLD_PRICE - 1]);
-
-    if (Object.prototype.hasOwnProperty.call(newMap, skuOld)) {
-      const newNum = toNum_(newMap[skuOld]);
-
-      // Semáforo: B = precio antiguo, C = precio nuevo
-      matched.push([
-        skuOld,
-        isFinite(oldNum) ? oldNum : '',
-        isFinite(newNum) ? newNum : ''
-      ]);
-    } else {
-      onlyOld.push([
-        skuOld,
-        isFinite(oldNum) ? oldNum : ''
-      ]);
-    }
+    const oldNum = toNum_(r[CFG_SKU.
   }
 
   // 4B) Fila por fila del nuevo: soloNew
@@ -123,19 +91,6 @@ function conciliarSKUs() {
   const lastSem = shDst.getLastRow();
   const clearRows = Math.max(lastSem - first + 1, matched.length);
   if (clearRows > 0) {
-    shDst.getRange(first, CFG_SKU.SEM_COL_SKU, clearRows, 3).clearContent();
-  }
-
-  if (matched.length) {
-    shDst.getRange(first, CFG_SKU.SEM_COL_SKU, matched.length, 3).setValues(matched);
-    shDst.getRange(first, CFG_SKU.SEM_COL_OLD, matched.length, 2).setNumberFormat('$#,##0.00');
-  }
-
-  // --- 6) Volcar a No_encontrados (A:B antiguo, C:D nuevo) sin borrar headers ---
-  let shNF = ss.getSheetByName(CFG_SKU.notFoundSheet);
-  if (!shNF) shNF = ss.insertSheet(CFG_SKU.notFoundSheet);
-
-  shNF.getRange(1, 1, 1, 4).setValues([[
     'Solo en antiguo (SKU)', '$ antiguo', 'Solo en nuevo (SKU)', '$ nuevo'
   ]]).setFontWeight('bold');
 
